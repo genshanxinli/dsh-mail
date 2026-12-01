@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -47,6 +49,40 @@ test('createMailHttpHandler serves /status without exposing password and enforce
   const notFoundRes = createMockRes();
   await handler({ method: 'GET', url: '/dsh-mail/api/unknown' }, notFoundRes);
   assert.equal(notFoundRes.statusCode, 404);
+});
+
+test('POST /dsh-mail/api/config saves credentials to DSH_HOME/dsh-mail.json with 600 mode', async () => {
+  const tmpHome = mkdtempSync(join(tmpdir(), 'dsh-mail-cfg-'));
+  try {
+    const handler = createMailHttpHandler({}, {}, { env: { DSH_HOME: tmpHome } });
+    const req = Readable.from([
+      Buffer.from(JSON.stringify({ email: 'user@example.com', password: 'demo-auth-password' })),
+    ]);
+    req.method = 'POST';
+    req.url = '/dsh-mail/api/config';
+
+    const res = createMockRes();
+    await handler(req, res);
+    assert.equal(res.statusCode, 200);
+    const out = JSON.parse(res.body);
+    assert.equal(out.ok, true);
+    assert.equal(out.email, 'user@example.com');
+    assert.equal('password' in out, false);
+
+    const savedPath = join(tmpHome, 'dsh-mail.json');
+    const saved = JSON.parse(readFileSync(savedPath, 'utf8'));
+    assert.equal(saved.email, 'user@example.com');
+    assert.equal(saved.password, 'demo-auth-password');
+    assert.equal(statSync(savedPath).mode & 0o777, 0o600);
+
+    const statusRes = createMockRes();
+    await handler({ method: 'GET', url: '/dsh-mail/api/status' }, statusRes);
+    const status = JSON.parse(statusRes.body);
+    assert.equal(status.configured, true);
+    assert.equal(status.email, 'user@example.com');
+  } finally {
+    rmSync(tmpHome, { recursive: true, force: true });
+  }
 });
 
 test('registerMailRoutes registers /dsh-mail/api prefix on ctx.webServer', () => {
