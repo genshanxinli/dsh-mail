@@ -37,7 +37,7 @@ test('createMailHttpHandler serves /status without exposing password and enforce
   assert.equal('password' in payload, false);
 
   const fencedHandler = createMailHttpHandler(
-    { connection: { requestRejection: () => true } },
+    { get: (k) => (k === 'connection' ? { requestRejection: () => true } : undefined) },
     {},
   );
   const fencedRes = createMockRes();
