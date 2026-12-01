@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import iconv from 'iconv-lite';
-import { decodeRfc2047, htmlToText, parseHeaders, parseMessage } from '../lib/mime.js';
+import { decodeRfc2047, htmlToText, parseHeaders, parseMessage, stripQuotedReply } from '../lib/mime.js';
+
+test('stripQuotedReply removes Chinese/English quoted history', () => {
+  const raw = '好的，已收到。\n\n-----Original Message-----\nFrom: a@example.com\nOld body';
+  assert.equal(stripQuotedReply(raw), '好的，已收到。');
+  const zh = '同意处理。\n\n发件人: 张三\n发送时间: 2026-12-01\n历史内容';
+  assert.equal(stripQuotedReply(zh), '同意处理。');
+});
 
 test('decodeRfc2047 decodes UTF-8 and GBK encoded words', () => {
   const utf8B64 = Buffer.from('测试邮件主题', 'utf8').toString('base64');

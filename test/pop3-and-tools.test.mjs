@@ -178,9 +178,9 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
 
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
 
-    // 1. mail_list (page 1, pageSize 1 -> newest uid-002)
+    // 1. mail_list (page 1, pageSize 1 -> newest seq 2)
     const list1 = await byName.mail_list.execute({ page: 1, pageSize: 1 });
-    assert.match(list1, /^inbox 1\/2 \(2\)\n2\|uid-002\|.*\|报销审批通知$/);
+    assert.match(list1, /^inbox 1\/2 \(2\)\n2\|.*\|报销审批通知$/);
 
     // Second mail_list on same page should hit cache (no extra TOP command)
     const topCountBefore = mockServer.commandsSeen.filter((c) => c.startsWith('TOP')).length;
@@ -190,7 +190,7 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
 
     // 2. mail_search (syncs remaining uid-001 and finds by keyword)
     const searchRes = await byName.mail_search.execute({ query: 'Weekly' });
-    assert.match(searchRes, /^matches:1 indexed:2\n1\|uid-001\|.*\|Weekly Report$/);
+    assert.match(searchRes, /^matches:1 indexed:2\n1\|.*\|Weekly Report$/);
 
     // 3. mail_read (reads uid-001 including dot-unstuffed line, and uid-002 HTML->text)
     const read1 = await byName.mail_read.execute({ uid: 'uid-001' });
