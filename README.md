@@ -1,35 +1,40 @@
 # dsh-mail
 
-DeepSeek Harness (`dsh`) 邮件收发插件（支持 POP3 收信 + SMTP 发信，适配网易灵犀办公 / 企业邮箱）。
+DeepSeek Harness (`dsh`) 邮件收发插件（POP3 只读收信 + SMTP 发信，支持收件箱/发件箱分类、中文 UTF-8/GBK 解码、`/mail` Skill 与 Web UI 面板）。
 
-## 已验证的服务器参数（网易灵犀办公）
-- **POP3（SSL）**：`pophz.qiye.163.com:995`（只读模式，代码层严格禁止发送 `DELE` 命令）
-- **SMTP（SSL）**：`smtphz.qiye.163.com:465`
-- **认证方式**：邮箱账号 + 客户端授权码（支持 UTF-8 / GBK / GB2312 中文 MIME 编码）
+## 安装方法
 
-## 配置方式（优先级从高到低）
-1. **DSH 插件 `Config`**（在 DSH 设置面板或 `cordis.patch.yml` 中配置 `email`、`password` 等字段）
-2. **环境变量**：
-   - `DSH_MAIL_USER`（或 `DSH_MAIL_EMAIL`）
-   - `DSH_MAIL_PASS`（或 `DSH_MAIL_AUTH_CODE`）
-   - 可选：`DSH_MAIL_POP3_HOST`、`DSH_MAIL_POP3_PORT`、`DSH_MAIL_SMTP_HOST`、`DSH_MAIL_SMTP_PORT`
-3. **本机配置文件**：`~/.dsh/dsh-mail.json`（或 `$DSH_HOME/dsh-mail.json`）
+### 1. 通过 DSH CLI 安装（推荐）
+```bash
+# 从 GitHub 安装到 web profile（桌面端可将 web 替换为 desktop）
+dsh plugin --profile web add https://github.com/genshanxinli/dsh-mail.git
 
-```json
-{
-  "email": "user@example.com",
-  "password": "<客户端授权码>"
-}
+# 或本地源码软链开发安装
+dsh plugin --profile web add link:/path/to/dsh-mail
 ```
 
-> 请勿将授权码硬编码或提交到 Git 仓库。
+### 2. 通过 Web UI 安装
+打开 DSH Web 界面 → **插件** → 输入仓库地址 `https://github.com/genshanxinli/dsh-mail.git` 安装并启用，重启 `dsh web` 即可生效。
 
-## 已注册的 Agent 工具
-- `mail_list`：分页获取最新邮件列表（主题、发件人、收件人、时间、UID、序号），支持本地索引缓存
-- `mail_search`：按关键词、发件人、主题或时间范围搜索（增量同步邮件头到本地轻量索引）
-- `mail_read`：读取指定邮件正文（纯文本或 HTML 转文本）及附件列表，支持按需保存附件到本地目录
-- `mail_send`：通过 SMTP 发送新邮件（支持纯文本、HTML、抄送/密送及附件）
-- `mail_reply`：回复指定邮件（自动设置 `In-Reply-To`、`References` 与 `Re:` 主题，支持 `replyAll`）
+## 配置账号与授权码
+
+支持以下三种方式（优先级从高到低）：
+1. **Web UI 图形化配置（最简单）**：点击左侧边栏 **「邮箱」** → 右上角 **「设置」** 按钮，填入邮箱账号、客户端授权码（及 POP3/SMTP 地址，网易灵犀默认 `pophz.qiye.163.com:995` / `smtphz.qiye.163.com:465`），保存后自动以 `600` 权限写入 `~/.dsh/dsh-mail.json`。
+2. **本机配置文件**：手动创建 `~/.dsh/dsh-mail.json`（`chmod 600`）：
+   ```json
+   {
+     "email": "user@example.com",
+     "password": "<客户端授权码>"
+   }
+   ```
+3. **环境变量**：`DSH_MAIL_USER` 与 `DSH_MAIL_PASS`。
+
+> 严禁将真实授权码硬编码或提交到 Git 仓库。
+
+## 使用方式
+- **会话内显式调用**：在聊天框输入 `/mail 查一下今天最新邮件` 或 `/mail 给 xx@example.com 发一封测试邮件`，模型会自动识别并调用对应工具。
+- **Web UI 面板**：点击左侧 **「邮箱」** 图标，可切换 **收件箱 / 发件箱**、搜索、阅读正文、写邮件与快速回复。
+- **Agent 工具**：`mail_list`、`mail_search`、`mail_read`、`mail_send`、`mail_reply`。
 
 ## 测试
 ```bash

@@ -179,12 +179,8 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
     const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
 
     // 1. mail_list (page 1, pageSize 1 -> newest uid-002)
-    const list1 = JSON.parse(await byName.mail_list.execute({ page: 1, pageSize: 1 }));
-    assert.equal(list1.total, 2);
-    assert.equal(list1.totalPages, 2);
-    assert.equal(list1.items.length, 1);
-    assert.equal(list1.items[0].uid, 'uid-002');
-    assert.equal(list1.items[0].subject, '报销审批通知');
+    const list1 = await byName.mail_list.execute({ page: 1, pageSize: 1 });
+    assert.match(list1, /^inbox 1\/2 \(2\)\n2\|uid-002\|.*\|报销审批通知$/);
 
     // Second mail_list on same page should hit cache (no extra TOP command)
     const topCountBefore = mockServer.commandsSeen.filter((c) => c.startsWith('TOP')).length;
@@ -193,39 +189,32 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
     assert.equal(topCountAfter, topCountBefore);
 
     // 2. mail_search (syncs remaining uid-001 and finds by keyword)
-    const searchRes = JSON.parse(await byName.mail_search.execute({ query: 'Weekly' }));
-    assert.equal(searchRes.totalMatches, 1);
-    assert.equal(searchRes.items[0].uid, 'uid-001');
+    const searchRes = await byName.mail_search.execute({ query: 'Weekly' });
+    assert.match(searchRes, /^matches:1 indexed:2\n1\|uid-001\|.*\|Weekly Report$/);
 
     // 3. mail_read (reads uid-001 including dot-unstuffed line, and uid-002 HTML->text)
-    const read1 = JSON.parse(await byName.mail_read.execute({ uid: 'uid-001' }));
-    assert.match(read1.text, /\.dot-stuffed-line/);
+    const read1 = await byName.mail_read.execute({ uid: 'uid-001' });
+    assert.match(read1, /\.dot-stuffed-line/);
 
-    const read2 = JSON.parse(await byName.mail_read.execute({ seq: 2 }));
-    assert.equal(read2.text, '请审批本月报销单。');
+    const read2 = await byName.mail_read.execute({ seq: 2 });
+    assert.match(read2, /请审批本月报销单。/);
 
     // 4. mail_send
-    const sendRes = JSON.parse(
-      await byName.mail_send.execute({
-        to: 'user@example.com',
-        subject: 'Self Test',
-        text: 'Hello self',
-      }),
-    );
-    assert.equal(sendRes.ok, true);
+    const sendRes = await byName.mail_send.execute({
+      to: 'user@example.com',
+      subject: 'Self Test',
+      text: 'Hello self',
+    });
+    assert.match(sendRes, /^sent ok id:.*to:user@example\.com$/);
     assert.equal(sentMails[0].from, 'user@example.com');
     assert.deepEqual(sentMails[0].to, ['user@example.com']);
 
     // 5. mail_reply
-    const replyRes = JSON.parse(
-      await byName.mail_reply.execute({
-        uid: 'uid-002',
-        text: '已审批通过',
-      }),
-    );
-    assert.equal(replyRes.ok, true);
-    assert.equal(replyRes.subject, 'Re: 报销审批通知');
-    assert.equal(replyRes.inReplyTo, '<msg-002@example.com>');
+    const replyRes = await byName.mail_reply.execute({
+      uid: 'uid-002',
+      text: '已审批通过',
+    });
+    assert.match(replyRes, /^replied ok id:.*to:bob@example\.com subject:Re: 报销审批通知$/);
     assert.deepEqual(sentMails[1].to, ['bob@example.com']);
 
     // Verify DELE was never sent to mock POP3 server
