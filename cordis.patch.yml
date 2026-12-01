@@ -4,3 +4,6 @@
     - id: dsh-mail
       name: 'dsh-mail'
       inject: [tools]
+    - id: dsh-mail-ui
+      name: 'dsh-mail/ui'
+      inject: [webServer]

@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createMailHttpHandler, registerMailRoutes } from '../lib/routes.js';
+import * as uiPlugin from '../lib/ui.js';
 
 function createMockRes() {
   return {
@@ -65,6 +66,24 @@ test('registerMailRoutes registers /dsh-mail/api prefix on ctx.webServer', () =>
   assert.equal(registered.length, 1);
   assert.equal(registered[0].kind, 'prefix');
   assert.equal(registered[0].path, '/dsh-mail/api');
+
+  assert.equal(uiPlugin.name, 'dsh-mail-ui');
+  assert.deepEqual(uiPlugin.inject, ['webServer']);
+  assert.equal(typeof uiPlugin.apply, 'function');
+  const uiRegistered = [];
+  uiPlugin.apply({
+    webServer: {
+      register(entry) {
+        uiRegistered.push(entry);
+        return () => {};
+      },
+    },
+    effect(fn) {
+      fn();
+    },
+  });
+  assert.equal(uiRegistered.length, 1);
+  assert.equal(uiRegistered[0].path, '/dsh-mail/api');
 });
 
 test('lib/client.js conforms to DSH ModuleLoader contract and registers sidebar + main slots', () => {
