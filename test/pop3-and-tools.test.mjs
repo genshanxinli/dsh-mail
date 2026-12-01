@@ -100,7 +100,7 @@ test('DSH plugin contract: named exports only, no default export, registers 5 to
   plugin.apply(mockCtx, {});
   assert.deepEqual(
     registered.map((t) => t.name),
-    ['mail_list', 'mail_search', 'mail_read', 'mail_send', 'mail_reply'],
+    ['mail'],
   );
 });
 
@@ -176,31 +176,32 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
       { smtpTransportFactory },
     );
 
-    const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+    const [mailTool] = tools;
 
-    // 1. mail_list (page 1, pageSize 1 -> newest seq 2)
-    const list1 = await byName.mail_list.execute({ page: 1, pageSize: 1 });
+    // 1. list (page 1, pageSize 1 -> newest seq 2)
+    const list1 = await mailTool.execute({ action: 'list', page: 1, pageSize: 1 });
     assert.match(list1, /^inbox 1\/2 \(2\)\n2\|.*\|报销审批通知$/);
 
-    // Second mail_list on same page should hit cache (no extra TOP command)
+    // Second list on same page should hit cache (no extra TOP command)
     const topCountBefore = mockServer.commandsSeen.filter((c) => c.startsWith('TOP')).length;
-    await byName.mail_list.execute({ page: 1, pageSize: 1 });
+    await mailTool.execute({ action: 'list', page: 1, pageSize: 1 });
     const topCountAfter = mockServer.commandsSeen.filter((c) => c.startsWith('TOP')).length;
     assert.equal(topCountAfter, topCountBefore);
 
-    // 2. mail_search (syncs remaining uid-001 and finds by keyword)
-    const searchRes = await byName.mail_search.execute({ query: 'Weekly' });
+    // 2. search (syncs remaining uid-001 and finds by keyword)
+    const searchRes = await mailTool.execute({ action: 'search', query: 'Weekly' });
     assert.match(searchRes, /^matches:1 indexed:2\n1\|.*\|Weekly Report$/);
 
-    // 3. mail_read (reads uid-001 including dot-unstuffed line, and uid-002 HTML->text)
-    const read1 = await byName.mail_read.execute({ uid: 'uid-001' });
-    assert.match(read1, /\.dot-stuffed-line/);
+    // 3. read (reads uid-001 including dot-unstuffed line, and uid-002 HTML->text with single-line header)
+    const read1 = await mailTool.execute({ action: 'read', uid: 'uid-001' });
+    assert.match(read1, /^#1\|.*alice@example\.com.*\|Weekly Report\n---\n[\s\S]*\.dot-stuffed-line/);
 
-    const read2 = await byName.mail_read.execute({ seq: 2 });
-    assert.match(read2, /请审批本月报销单。/);
+    const read2 = await mailTool.execute({ action: 'read', seq: 2 });
+    assert.match(read2, /^#2\|.*\|报销审批通知\n---\n请审批本月报销单。$/);
 
-    // 4. mail_send
-    const sendRes = await byName.mail_send.execute({
+    // 4. send
+    const sendRes = await mailTool.execute({
+      action: 'send',
       to: 'user@example.com',
       subject: 'Self Test',
       text: 'Hello self',
@@ -209,8 +210,9 @@ test('End-to-end tool flow with mock POP3 server and mock SMTP transport', async
     assert.equal(sentMails[0].from, 'user@example.com');
     assert.deepEqual(sentMails[0].to, ['user@example.com']);
 
-    // 5. mail_reply
-    const replyRes = await byName.mail_reply.execute({
+    // 5. reply
+    const replyRes = await mailTool.execute({
+      action: 'reply',
       uid: 'uid-002',
       text: '已审批通过',
     });

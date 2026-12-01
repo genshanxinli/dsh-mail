@@ -34,7 +34,7 @@ dsh plugin --profile web add link:/path/to/dsh-mail
 ## 使用方式
 - **会话内显式调用**：在聊天框输入 `/mail 查一下今天最新邮件` 或 `/mail 给 xx@example.com 发一封测试邮件`，模型会自动识别并调用对应工具。
 - **Web UI 面板**：点击左侧 **「邮箱」** 图标，可切换 **收件箱 / 发件箱**、搜索、阅读正文、写邮件与快速回复。
-- **Agent 工具**：`mail_list`、`mail_search`、`mail_read`、`mail_send`、`mail_reply`。
+- **Agent 工具**：`mail`（统一工具，通过 `action`: `list` | `search` | `read` | `send` | `reply` 分发）。
 
 ## 测试
 ```bash

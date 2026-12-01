@@ -13,8 +13,8 @@ test('skills/mail/SKILL.md exists with valid user-invocable frontmatter', () => 
   assert.match(content, /^---\r?\n[\s\S]*?name:\s*mail\r?\n/);
   assert.match(content, /description:\s*.+/);
   assert.match(content, /user-invocable:\s*true/);
-  assert.match(content, /mail_list/);
-  assert.match(content, /mail_send/);
+  assert.match(content, /mail\(\{action/);
+  assert.match(content, /send/);
 });
 
 test('cordis.patch.yml mounts dsh-mail-skill via dsh-skill-filesystem', () => {
