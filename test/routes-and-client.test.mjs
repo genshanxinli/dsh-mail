@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createMailHttpHandler, registerMailRoutes } from '../lib/routes.js';
+import { SentMailStore } from '../lib/sent-store.js';
 import * as uiPlugin from '../lib/ui.js';
 
 function createMockRes() {
@@ -80,6 +81,43 @@ test('POST /dsh-mail/api/config saves credentials to DSH_HOME/dsh-mail.json with
     const status = JSON.parse(statusRes.body);
     assert.equal(status.configured, true);
     assert.equal(status.email, 'user@example.com');
+  } finally {
+    rmSync(tmpHome, { recursive: true, force: true });
+  }
+});
+
+test('SentMailStore and folder=sent API list & read work together with deduplication', async () => {
+  const tmpHome = mkdtempSync(join(tmpdir(), 'dsh-mail-sent-'));
+  try {
+    const cacheDir = join(tmpHome, 'cache', 'dsh-mail');
+    const sentStore = new SentMailStore(cacheDir, 'user@example.com');
+    const added = sentStore.add({
+      messageId: '<sent-1@example.com>',
+      to: ['friend@example.com'],
+      subject: 'Hello Sent',
+      text: 'Sent body content',
+    });
+
+    const handler = createMailHttpHandler(
+      {},
+      { email: 'user@example.com', password: 'demo-auth-password', cacheDir },
+      { env: { DSH_HOME: tmpHome } },
+    );
+
+    const listRes = createMockRes();
+    await handler({ method: 'GET', url: '/dsh-mail/api/list?folder=sent&page=1&pageSize=20' }, listRes);
+    assert.equal(listRes.statusCode, 200);
+    const listData = JSON.parse(listRes.body);
+    assert.equal(listData.folder, 'sent');
+    assert.equal(listData.total, 1);
+    assert.equal(listData.items[0].id, added.id);
+
+    const readRes = createMockRes();
+    await handler({ method: 'GET', url: `/dsh-mail/api/read?id=${encodeURIComponent(added.id)}` }, readRes);
+    assert.equal(readRes.statusCode, 200);
+    const readData = JSON.parse(readRes.body);
+    assert.equal(readData.subject, 'Hello Sent');
+    assert.equal(readData.text, 'Sent body content');
   } finally {
     rmSync(tmpHome, { recursive: true, force: true });
   }
