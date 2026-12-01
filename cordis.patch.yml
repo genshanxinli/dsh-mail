@@ -1,0 +1,6 @@
+# dsh-mail bundle patch
+# Registers dsh-mail as a host plugin providing mail_list, mail_search, mail_read, mail_send, mail_reply tools.
+- insert:
+    - id: dsh-mail
+      name: 'dsh-mail'
+      inject: [tools]
