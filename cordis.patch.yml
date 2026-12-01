@@ -7,3 +7,9 @@
     - id: dsh-mail-ui
       name: 'dsh-mail/ui'
       inject: [webServer]
+    - id: dsh-mail-skill
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: dsh-mail-skill
+        includeDefaultRoots: false
+        bundledSkillDir: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-mail/package.json')), 'skills')
